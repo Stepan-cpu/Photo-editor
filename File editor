@@ -1,0 +1,176 @@
+#создай тут фоторедактор Easy Editor!
+from PyQt5.QtWidgets import QLabel, QPushButton, QApplication, QHBoxLayout, QVBoxLayout, QWidget, QListWidget, QFileDialog
+from PyQt5.QtGui import QPixmap
+from PyQt5.QtCore import Qt
+from PIL import Image, ImageOps, ImageFilter
+import os
+app = QApplication([])
+main_win = QWidget()
+main_win.setWindowTitle('Easy Editor')
+main_win.resize(900, 600)
+image = QLabel('Картинка')
+
+folder = QPushButton('Папка')
+button_left = QPushButton('Лево')
+button_right = QPushButton('Право')
+button_mirror = QPushButton('Зеркало')
+button_sharpness = QPushButton('Резкость')
+button_black = QPushButton('ЧБ')
+button_blur = QPushButton('Размыть')
+button_filter = QPushButton('Сбросить фильтры')
+
+list_image = QListWidget()
+
+main_layout = QVBoxLayout()
+main_layout_2 = QVBoxLayout()
+layout_1 = QHBoxLayout()
+layout_2 = QHBoxLayout()
+
+main_layout_2.addWidget(image)
+layout_2.addWidget(button_left)
+layout_2.addWidget(button_right)
+layout_2.addWidget(button_mirror)
+layout_2.addWidget(button_sharpness)
+layout_2.addWidget(button_black)
+layout_2.addWidget(button_blur)
+layout_2.addWidget(button_filter)
+
+main_layout.addWidget(folder)
+main_layout.addWidget(list_image)
+
+main_layout_2.addLayout(layout_2)
+
+layout_1.addLayout(main_layout, 20)
+layout_1.addLayout(main_layout_2, 80)
+main_win.setLayout(layout_1)
+
+workdir = ''
+def chooseWorkdir():
+    global workdir
+    workdir = QFileDialog.getExistingDirectory()
+    print(workdir)
+
+def filter(files, extensions):
+    result = []
+    for filename in files:
+        for extension in extensions:
+            if filename.endswith(extension):
+                result.append(filename)
+    return result
+def showFilenamesList():
+    try:
+        chooseWorkdir()
+        extensions = ['.png', '.jpg', 'jpeg']
+        filename = filter(os.listdir(workdir), extensions)
+        list_image.clear()
+        for i in filename:
+            list_image.addItem(i)
+    except:
+        print('Ошибка')
+folder.clicked.connect(showFilenamesList)
+
+
+class ImageProcessor():
+    def __init__(self):
+        self.filename = None
+        self.image = None
+        self.folder = 'my_image/'
+        self.original_image = None
+    def load_image(self, filename):
+        self.filename = filename
+        image_path = os.path.join(workdir, filename)
+        self.image = Image.open(image_path)
+        self.original_image = self.image.copy()
+    
+    def show_image(self, path):
+        pixmapimage = QPixmap(path)
+        label_width, label_height = image.width(), image.height()
+        scaled_pixmap = pixmapimage.scaled(label_width, label_height, Qt.KeepAspectRatio)
+        image.setPixmap(scaled_pixmap)
+        image.setVisible(True)
+    
+    def resetImage(self):
+        self.image = self.original_image.copy()
+        self.show_image(os.path.join(workdir, self.filename))
+
+    def do_bw(self):
+        self.image = self.image.convert("L")
+        self.saveImage()
+        image_path = os.path.join(workdir, self.folder, self.filename)
+        self.show_image(image_path)
+
+    def saveImage(self):
+        path = os.path.join(workdir, self.folder)
+        if not(os.path.exists(path) or os.path.isdir(path)):
+            os.mkdir(path)
+        image_path = os.path.join(path, self.filename)
+        self.image.save(image_path)
+    def do_flip(self):
+        self.image = self.image.transpose(Image.FLIP_LEFT_RIGHT)
+        self.saveImage()
+        image_path = os.path.join(workdir, self.folder, self.filename)
+        self.show_image(image_path)
+
+    def do_left(self):
+        self.image = self.image.rotate(90)
+        self.saveImage()
+        image_path = os.path.join(workdir, self.folder, self.filename)
+        self.show_image(image_path)
+
+    def do_right(self):
+        self.image = self.image.rotate(-90)
+        self.saveImage()
+        image_path = os.path.join(workdir, self.folder, self.filename)
+        self.show_image(image_path)
+
+    def do_sharpness(self):
+        self.image = self.image.filter(ImageFilter.EDGE_ENHANCE)
+        self.saveImage()
+        image_path = os.path.join(workdir, self.folder, self.filename)
+        self.show_image(image_path)
+    
+    def do_blur(self):
+        self.image = self.image.filter(ImageFilter.BLUR)
+        self.saveImage()
+        image_path = os.path.join(workdir, self.folder, self.filename)
+        self.show_image(image_path)
+
+    
+    
+    
+
+
+
+workimage = ImageProcessor()
+def showChosenImage():
+    if list_image.currentRow() >= 0:
+        filename = list_image.currentItem().text()
+        workimage.load_image(filename)
+        image_path = os.path.join(workdir, workimage.filename)
+        workimage.show_image(image_path)
+list_image.currentRowChanged.connect(showChosenImage)
+
+button_black.clicked.connect(workimage.do_bw)
+button_mirror.clicked.connect(workimage.do_flip)
+button_left.clicked.connect(workimage.do_left)
+button_right.clicked.connect(workimage.do_right)
+button_sharpness.clicked.connect(workimage.do_sharpness)
+button_filter.clicked.connect(workimage.resetImage)
+button_blur.clicked.connect(workimage.do_blur)
+
+
+
+
+
+
+
+    
+    
+
+
+
+
+
+
+main_win.show()
+app.exec_()
